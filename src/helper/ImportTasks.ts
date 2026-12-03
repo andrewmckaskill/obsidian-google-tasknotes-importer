@@ -1,49 +1,48 @@
 import { randomUUID } from "crypto"
 import { GoogleCompleteTask } from "../googleApi/GoogleCompleteTask"
 import { getAllTasksFromList } from "../googleApi/ListAllTasks"
-import GoogleTasks from "../GoogleTasksPlugin"
 import { taskToTaskNote } from "./TaskToTaskNote"
-import { PLUGIN_ID } from "./types"
+import { PLUGIN_ID, GoogleTasksSettings, ITaskSink } from "./types"
 import { createNotice } from "./NoticeHelper"
+import { DateTime } from "luxon"
 
 export async function importTasks(
-    plugin: GoogleTasks
+	settings: GoogleTasksSettings,
+	sink: ITaskSink,
+	getAuthToken: () => Promise<string | undefined>,
+	taskListIds: string[],
+	showNotice: boolean = true
 ) {
-    if (!plugin.taskNotes.available) {
-        console.log(`${PLUGIN_ID}: tasknotes not available`)
-        return
-    }
-
-    const tasks = await getAllTasksFromList(plugin, plugin.settings.importTaskList, null, null, false)
-    const notes: Record<string, unknown>[] = tasks.map((task) => {
-        return taskToTaskNote(plugin.settings, task)
-    })
+	const tasks = await getAllTasksFromList(getAuthToken, settings.importTaskList, null, null, false)
+	const notes: Record<string, unknown>[] = tasks.map((task) => {
+		return taskToTaskNote(settings, task)
+	})
 
 
-    for (let index = 0; index < notes.length; index++) {
-        const note = notes[index];
-        await plugin.taskNotes.createTask(note, {
-            source: PLUGIN_ID,
-            correlationId: randomUUID()
-        })
-    }
+	for (let index = 0; index < notes.length; index++) {
+		const note = notes[index];
+		await sink.saveTask(note, {
+			source: PLUGIN_ID,
+			correlationId: randomUUID()
+		})
+	}
 
-    if (plugin.settings.completeOnImport) {
-        tasks.forEach((task) => {
-            console.log(`${PLUGIN_ID}: completing task ${task.id}: ${task.title}`)
-            GoogleCompleteTask(plugin, task);
-        })
-    }
-    else {
-        console.log(`${PLUGIN_ID}: skipping delete`)
-    }
+	if (settings.completeOnImport) {
+		for (const task of tasks) {
+			console.log(`${PLUGIN_ID}: completing task ${task.id}: ${task.title}`)
+			await GoogleCompleteTask(getAuthToken, task, taskListIds, false);
+		}
+	}
+	else {
+		console.log(`${PLUGIN_ID}: skipping delete`)
+	}
 
-    if (notes.length == 0) {
-        createNotice(plugin, "No tasks to import")
-        return;
-    }
-    else {
-        createNotice(plugin, `${notes.length} tasks imported`)
-        return;
-    }
+	if (notes.length == 0) {
+		createNotice(showNotice, "No tasks to import")
+		return;
+	}
+	else {
+		createNotice(showNotice, `${notes.length} tasks imported`)
+		return;
+	}
 }

@@ -1,24 +1,24 @@
-import type GoogleTasksPlugin from "../GoogleTasksPlugin";
 import type { Task } from "../helper/types";
-import { getGoogleAuthToken } from "./GoogleAuth";
 import { getOneTaskById } from "./ListAllTasks";
 import { createNotice } from "../helper/NoticeHelper";
 
 export async function GoogleCompleteTask(
-	plugin: GoogleTasksPlugin,
-	task: Task
+	getAuthToken: () => Promise<string | undefined>,
+	task: Task,
+	taskListIds: string[],
+	showNotice: boolean
 ): Promise<boolean> {
 
 	if (task.children) {
 		for (const subTask of task.children) {
-			await GoogleCompleteTask(plugin, subTask);
+			await GoogleCompleteTask(getAuthToken, subTask, taskListIds, showNotice);
 		}
 	}
 
 	const requestHeaders: HeadersInit = new Headers();
 	requestHeaders.append(
 		"Authorization",
-		"Bearer " + (await getGoogleAuthToken(plugin))
+		"Bearer " + (await getAuthToken())
 	);
 	requestHeaders.append("Content-Type", "application/json");
 
@@ -36,30 +36,34 @@ export async function GoogleCompleteTask(
 		);
 		await response.json();
 	} catch (error) {
-		createNotice(plugin, "Could not complete task");
+		createNotice(showNotice, "Could not complete task");
 		return false;
 	}
 	return true;
 }
 
 export async function GoogleCompleteTaskById(
-	plugin: GoogleTasksPlugin,
-	taskId: string
+	getAuthToken: () => Promise<string | undefined>,
+	taskListIds: string[],
+	taskId: string,
+	showNotice: boolean
 ): Promise<boolean> {
-	const task = await getOneTaskById(plugin, taskId);
+	const task = await getOneTaskById(getAuthToken, taskListIds, taskId);
 	if (!task) return false;
-	return await GoogleCompleteTask(plugin, task);
+	return await GoogleCompleteTask(getAuthToken, task, taskListIds, showNotice);
 }
 
 export async function GoogleUnCompleteTask(
-	plugin: GoogleTasksPlugin,
-	task: Task
+	getAuthToken: () => Promise<string | undefined>,
+	task: Task,
+	taskListIds: string[],
+	showNotice: boolean
 ): Promise<boolean> {
 
 	const requestHeaders: HeadersInit = new Headers();
 	requestHeaders.append(
 		"Authorization",
-		"Bearer " + (await getGoogleAuthToken(plugin))
+		"Bearer " + (await getAuthToken())
 	);
 	requestHeaders.append("Content-Type", "application/json");
 
@@ -77,13 +81,13 @@ export async function GoogleUnCompleteTask(
 		);
 		await response.json();
 	} catch (error) {
-		createNotice(plugin, "Could not complete task");
+		createNotice(showNotice, "Could not complete task");
 		return false;
 	}
 
 	if (task.children) {
 		for (const subTask of task.children) {
-			await GoogleUnCompleteTask(plugin, subTask);
+			await GoogleUnCompleteTask(getAuthToken, subTask, taskListIds, showNotice);
 		}
 	}
 
@@ -91,10 +95,12 @@ export async function GoogleUnCompleteTask(
 }
 
 export async function GoogleUnCompleteTaskById(
-	plugin: GoogleTasksPlugin,
-	taskId: string
+	getAuthToken: () => Promise<string | undefined>,
+	taskListIds: string[],
+	taskId: string,
+	showNotice: boolean
 ): Promise<boolean> {
-	const task = await getOneTaskById(plugin, taskId);
+	const task = await getOneTaskById(getAuthToken, taskListIds, taskId);
 	if (!task) return false;
-	return await GoogleUnCompleteTask(plugin, task);
+	return await GoogleUnCompleteTask(getAuthToken, task, taskListIds, showNotice);
 }

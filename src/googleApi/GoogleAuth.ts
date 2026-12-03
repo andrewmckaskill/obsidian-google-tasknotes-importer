@@ -10,47 +10,64 @@ import {
 	setET,
 } from "../helper/LocalStorage";
 import { Notice, Platform } from "obsidian";
+import { refreshAccessToken } from "./AuthCore";
+import type { GoogleTasksSettings } from "../helper/types";
+import type { TokenStorage } from "./TokenStorage";
 
-export async function getGoogleAuthToken(plugin: GoogleTasks): Promise<string | undefined> {
-	if (!settingsAreCompleteAndLoggedIn(plugin)) return undefined;
-
+export async function getGoogleAuthToken(
+	settings: GoogleTasksSettings,
+	storage: TokenStorage
+): Promise<string | undefined> {
 	if (
 		getET() == 0 ||
 		isNaN(getET()) ||
 		getET() < +new Date()
 	) {
-		const refreshToken = plugin.settings.googleRefreshToken;
+		const refreshToken = settings.googleRefreshToken;
 		if (refreshToken != "") {
-			const refreshBody = {
-				client_id: plugin.settings.googleClientId,
-				client_secret: plugin.settings.googleClientSecret,
-				grant_type: "refresh_token",
-				refresh_token: refreshToken,
-			};
-			const response = await fetch("https://oauth2.googleapis.com/token",
-				{
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(refreshBody),
-				}
+			const result = await refreshAccessToken(
+				refreshToken,
+				settings.googleClientId,
+				settings.googleClientSecret
 			);
 
-			const tokenData = await response.json();
-
-			if (!tokenData.access_token) {
-				console.error("Token refresh failed:", tokenData);
-				plugin.settings.googleRefreshToken = "";
-				await plugin.saveSettings();
-				new Notice("Google login expired. Please re-login in settings.");
+			if (!result) {
+				console.error("Token refresh failed");
+				// Note: In the plugin version, we might want to clear the refresh token.
+				// But we shouldn't do it here as it's a side effect.
+				// We'll handle that in the plugin-specific logic.
 				return undefined;
 			}
 
-			setAT(tokenData.access_token);
-			setET(+new Date() + (tokenData.expires_in ?? 3600) * 1000);
+			storage.setAT(result.accessToken);
+			storage.setET(result.expiresAt);
 		}
 	}
 
-	return getAT();
+	return storage.getAT();
+}
+
+// This is the version used by the Obsidian plugin to maintain backward compatibility and handle Obsidian-specific side effects.
+export async function getGoogleAuthTokenForPlugin(plugin: GoogleTasks): Promise<string | undefined> {
+	if (!settingsAreCompleteAndLoggedIn(plugin)) return undefined;
+
+	const storage: TokenStorage = {
+		getAT: getAT,
+		getET: getET,
+		setAT: setAT,
+		setET: setET,
+	};
+
+	const token = await getGoogleAuthToken(plugin.settings, storage);
+
+	if (token === undefined) {
+		// This happens if refreshAccessToken returned null
+		plugin.settings.googleRefreshToken = "";
+		await plugin.saveSettings();
+		new Notice("Google login expired. Please re-login in settings.");
+	}
+
+	return token;
 }
 
 export async function LoginGoogle(plugin: GoogleTasks) {

@@ -7,7 +7,9 @@ import {
 import { TaskNotesBridge } from "./helper/TaskNotesBridge";
 import { importTasks } from "./helper/ImportTasks";
 import { AutoImporter } from "./helper/AutoImporter";
-
+import { getGoogleAuthTokenForPlugin } from "./googleApi/GoogleAuth";
+import { getAllTaskLists } from "./googleApi/ListAllTasks";
+import { ITaskSink } from "./helper/types";
 
 const DEFAULT_SETTINGS: GoogleTasksSettings = {
 	googleRefreshToken: "",
@@ -27,33 +29,36 @@ export default class GoogleTasks extends Plugin {
 	plugin!: GoogleTasks;
 	taskNotes!: TaskNotesBridge;
 	autoImporter!: AutoImporter;
-	
 
 	async onload() {
 		await this.loadSettings();
 		this.plugin = this;
 		this.taskNotes = new TaskNotesBridge(this.app);
 		this.autoImporter = new AutoImporter(this)
-		
-	    this.app.workspace.onLayoutReady(() => {
-	        if (settingsAreCompleteAndLoggedIn(this, false) &&
+
+		this.app.workspace.onLayoutReady(() => {
+			if (settingsAreCompleteAndLoggedIn(this, false) &&
 				this.settings.autoImport) {
-					this.autoImporter.start();
-				}
-	    });
-    
+				this.autoImporter.start();
+			}
+		});
 
 		this.addCommand({
 			id: "import-tasks",
 			name: "Import Tasks",
 
-			callback: () => {
-
+			callback: async () => {
 				if (!settingsAreCompleteAndLoggedIn(this, true))
 					return;
 
-				importTasks(this);
-
+				const taskListIds = (await getAllTaskLists(this.getAuthTokenWrapper())).map(l => l.id);
+				await importTasks(
+					this.settings,
+					this.getTaskNotesSink(),
+					this.getAuthTokenWrapper,
+					taskListIds,
+					this.settings.showNotice
+				);
 			},
 		});
 
@@ -84,7 +89,6 @@ export default class GoogleTasks extends Plugin {
 		this.autoImporter.stop()
 	}
 
-
 	async loadSettings() {
 		this.settings = Object.assign(
 			{},
@@ -95,5 +99,15 @@ export default class GoogleTasks extends Plugin {
 
 	async saveSettings() {
 		await this.saveData(this.settings);
+	}
+
+	private getAuthTokenWrapper = () => getGoogleAuthTokenForPlugin(this);
+
+	private getTaskNotesSink(): ITaskSink {
+		return {
+			saveTask: async (note, context) => {
+				await this.taskNotes.createTask(note, context);
+			}
+		};
 	}
 }
