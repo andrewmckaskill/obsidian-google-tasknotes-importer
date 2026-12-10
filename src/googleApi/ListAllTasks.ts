@@ -1,30 +1,27 @@
-import { moment, Notice } from "obsidian";
-import { getGoogleAuthToken } from "./GoogleAuth";
-import type GoogleTasks from "../GoogleTasksPlugin";
+import { DateTime } from "luxon";
 import type {
-	Task,
-	TaskList,
-	TaskListResponse,
-	TaskResponse,
-} from "../helper/types";
+		Task,
+		TaskList,
+		TaskListResponse,
+		TaskResponse,
+	} from "../helper/types";
 
 export async function getOneTaskById(
-	plugin: GoogleTasks,
+	getAuthToken: () => Promise<string | undefined>,
+	taskListIds: string[],
 	taskId: string
 ): Promise<Task | undefined> {
-	const taskLists = await getAllTaskLists(plugin);
-
-	const requestHeaders: HeadersInit = new Headers();
-	requestHeaders.append(
-		"Authorization",
-		"Bearer " + (await getGoogleAuthToken(plugin))
-	);
-	requestHeaders.append("Content-Type", "application/json");
-
-	for (let i = 0; i < taskLists.length; i++) {
+	for (const taskIdOfList of taskListIds) {
 		try {
+			const requestHeaders: HeadersInit = new Headers();
+			requestHeaders.append(
+				"Authorization",
+				"Bearer " + (await getAuthToken())
+			);
+			requestHeaders.append("Content-Type", "application/json");
+
 			const response = await fetch(
-				`https://tasks.googleapis.com/tasks/v1/lists/${taskLists[i].id}/tasks/${taskId}`,
+				`https://tasks.googleapis.com/tasks/v1/lists/${taskIdOfList}/tasks/${taskId}`,
 				{
 					method: "GET",
 					headers: requestHeaders,
@@ -33,7 +30,7 @@ export async function getOneTaskById(
 			if (response.status == 200) {
 				const task: Task = await response.json();
 				if (task.due) {
-					task.due = moment(task.due).add(12, "hour").toISOString();
+					task.due = DateTime.fromISO(task.due).plus({ hours: 12 }).toISO();
 				}
 				return task;
 			}
@@ -44,15 +41,13 @@ export async function getOneTaskById(
 	return undefined;
 }
 
-let _previousTasksNotice: Notice | null = null;
-
 export async function getAllTaskLists(
-	plugin: GoogleTasks
+	getAuthToken: () => Promise<string | undefined>
 ): Promise<TaskList[]> {
 	const requestHeaders: HeadersInit = new Headers();
 	requestHeaders.append(
 		"Authorization",
-		"Bearer " + (await getGoogleAuthToken(plugin))
+		"Bearer " + (await getAuthToken())
 	);
 	requestHeaders.append("Content-Type", "application/json");
 
@@ -69,8 +64,6 @@ export async function getAllTaskLists(
 		if (response.status !== 200) {
 			const errorBody = await response.text();
 			console.error("Google Tasks API error:", response.status, errorBody);
-			_previousTasksNotice?.hide();
-			_previousTasksNotice = new Notice(`Google API error (${response.status}). Check console for details.`, 8000);
 			return [];
 		}
 
@@ -84,13 +77,12 @@ export async function getAllTaskLists(
 }
 
 export async function getAllTasksFromList(
-	plugin: GoogleTasks,
+	getAuthToken: () => Promise<string | undefined>,
 	taskListId: string,
-	startDate: moment.Moment | null = null,
-	endDate: moment.Moment | null = null,
+	startDate: DateTime | null = null,
+	endDate: DateTime | null = null,
 	completed = false
 ): Promise<Task[]> {
-
 	try {
 		let resultTaskList: Task[] = [];
 		let allTasksData: TaskResponse | undefined = undefined;
@@ -103,12 +95,12 @@ export async function getAllTasksFromList(
 			url += "&showDeleted=false";
 			console.log("URL", url)
 
-			if (startDate && startDate.isValid()) {
-				url += `&dueMin=${startDate.local().startOf('day').toISOString()}`;
+			if (startDate && startDate.isValid) {
+				url += `&dueMin=${startDate.startOf('day').toISO()}`;
 			}
 
-			if (endDate && endDate.isValid() && endDate.endOf('day').isAfter(startDate, "hour")) {
-				url += `&dueMax=${endDate.add(1,"day").local().endOf('day').toISOString()}`;
+			if (endDate && endDate.isValid && endDate.endOf('day').isAfter(startDate, "hour")) {
+				url += `&dueMax=${endDate.endOf('day').toISO()}`;
 			}
 
 			if (allTasksData?.nextPageToken) {
@@ -118,7 +110,7 @@ export async function getAllTasksFromList(
 			const requestHeaders: HeadersInit = new Headers();
 			requestHeaders.append(
 				"Authorization",
-				"Bearer " + (await getGoogleAuthToken(plugin))
+				"Bearer " + (await getAuthToken())
 			);
 			requestHeaders.append("Content-Type", "application/json");
 
@@ -137,7 +129,7 @@ export async function getAllTasksFromList(
 
 		resultTaskList.forEach((task: Task) => {
 			if (task.due) {
-				task.due = moment(task.due).add(12, "hour").toISOString();
+				task.due = DateTime.fromISO(task.due).plus({ hours: 12 }).toISO();
 			}
 			task.children = resultTaskList.filter((foundTask: Task) => foundTask.parent == task.id)
 			if (task.children.length) {
@@ -154,17 +146,21 @@ export async function getAllTasksFromList(
 	}
 }
 
-export async function getAllTasks(plugin: GoogleTasks, startDate: moment.Moment | null = null, endDate: moment.Moment | null = null): Promise<Task[]> {
+export async function getAllTasks(
+	getAuthToken: () => Promise<string | undefined>,
+	startDate: DateTime | null = null,
+	endDate: DateTime | null = null
+): Promise<Task[]> {
 	let resultTasks: Task[] = [];
-
-	const taskLists = await getAllTaskLists(plugin);
+	const taskLists = await getAllTaskLists(getAuthToken);
 
 	for (let i = 0; i < taskLists.length; i++) {
 		const tasks: Task[] = await getAllTasksFromList(
-			plugin,
+			getAuthToken,
 			taskLists[i].id,
 			startDate,
-			endDate
+			endDate,
+			false
 		);
 
 		tasks.forEach((task) => {
@@ -178,9 +174,11 @@ export async function getAllTasks(plugin: GoogleTasks, startDate: moment.Moment 
 }
 
 export async function getAllUncompletedTasksOrderdByDue(
-	plugin: GoogleTasks
+	getAuthToken: () => Promise<string | undefined>,
+	startDate: DateTime | null = null,
+	endDate: DateTime | null = null
 ): Promise<Task[]> {
-	let tasks: Task[] = await getAllTasks(plugin);
+	let tasks: Task[] = await getAllTasks(getAuthToken, startDate, endDate);
 
 	tasks = tasks.filter((task) => !task.completed);
 
@@ -213,9 +211,11 @@ export const groupBy = function groupByArray(
 };
 
 export async function getAllUncompletedTasksGroupedByDue(
-	plugin: GoogleTasks,
+	getAuthToken: () => Promise<string | undefined>,
+	startDate: DateTime | null = null,
+	endDate: DateTime | null = null
 ): Promise<Map<string, Task[]>> {
-	let tasks = await getAllTasks(plugin);
+	let tasks = await getAllTasks(getAuthToken, startDate, endDate);
 
 	tasks = tasks.filter((task) => !task.completed);
 
@@ -233,9 +233,11 @@ export async function getAllUncompletedTasksGroupedByDue(
 }
 
 export async function getAllCompletedTasksGroupedByDue(
-	plugin: GoogleTasks,
+	getAuthToken: () => Promise<string | undefined>,
+	startDate: DateTime | null = null,
+	endDate: DateTime | null = null
 ): Promise<Map<string, Task[]>> {
-	let tasks = await getAllTasks(plugin);
+	let tasks = await getAllTasks(getAuthToken, startDate, endDate);
 
 	tasks = tasks.filter((task) => task.completed);
 

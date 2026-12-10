@@ -15,8 +15,13 @@ This is a fork of the original (obsidian-google-tasks)[https://github.com/YukiGa
 
 ## Installation
 
--   Download google-tasks from the latest [release](https://github.com/YukiGasai/obsidian-google-tasks/releases/)
--   Extract zip into `.obsidian/plugins` folder
+-   Release install
+    -   Download google-tasknotes-importer from the latest [release](https://github.com/andrewmckaskill/obsidian-google-tasknotes-importer/releases/)
+    -   Extract zip into `.obsidian/plugins` folder
+-   Manual Install
+    -   Run `npm run build`
+    -   Create a `.obsidian/plugins/google-tasknotes-importer` folder
+    -   Copy main.js & manifest.json into folder
 -   Restart Obsidian
 -   Activate inside the obsidian settings page
 -   [Create Google Cloud Project](https://console.cloud.google.com/projectcreate?)
@@ -39,6 +44,43 @@ This is a fork of the original (obsidian-google-tasks)[https://github.com/YukiGa
 -   Use the `Copy Google Refresh Token to Clipboard` command on that device
 -   Install the plugin on the phone
 -   Instead of `Login` paste the token from the desktop device into the Refresh token field on the phone
+
+## How to use in a separate vault
+
+If you want to use this functionality in a vault other than the one where this plugin is installed, you have a few options:
+
+### 1. The Automation Way (GitHub Actions)
+If your Obsidian vault is a Git repository (e.g., you use the **Obsidian Git** plugin), you can set up your own GitHub Action to sync tasks automatically.
+
+1.  **Copy the workflow:** Add the `.github/workflows/sync-tasks.yml` file from this repository to your vault's repository.
+2.  **Configure Secrets:** In your GitHub repository settings, add the following secrets:
+    *   `GOOGLE_REFRESH_TOKEN`
+    *   `GOOGLE_CLIENT_ID`
+    *   `GOOGLE_CLIENT_SECRET`
+    *   `GOOGLE_IMPORT_TASK_LIST_ID`
+3.  **Sync:** The action will run on a schedule, fetch your tasks, and commit the new TaskNote files directly into your vault.
+
+### 2. The Plugin Way (Easiest)
+Simply install the plugin directly into your other Obsidian vault.
+
+1.  Install the plugin as described in the [Installation](#installation) section.
+2.  Enter your Google API credentials in the plugin settings.
+3.  The plugin will handle everything locally within that vault.
+
+### 3. The CLI Way (For advanced users)
+You can use the included CLI tool to run imports manually or via custom scripts.
+
+1.  **Build the CLI:** Run `npm install` followed by `npm run build:cli`.
+2.  **Run the import:** Use the following environment variables to run the tool:
+    ```bash
+    export GOOGLE_REFRESH_TOKEN="your_token"
+    export GOOGLE_CLIENT_ID="your_id"
+    export GOOGLE_CLIENT_SECRET="your_secret"
+    export GOOGLE_IMPORT_TASK_LIST_ID="your_list_id"
+    export IMPORT_DIR="/path/to/your/obsidian/vault"
+
+    node dist/run-import.js
+    ```
 
 ## Usage
 

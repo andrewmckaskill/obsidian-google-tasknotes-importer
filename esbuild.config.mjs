@@ -10,40 +10,48 @@ if you want to view the source, please visit the github repository of this plugi
 */
 `;
 
-const prod = process.argv[2] === "production";
+const mode = process.argv[2];
+const prod = mode === "production";
+const cli = mode === "cli";
+
+const entryPoints = cli ? ["bin/run-import.ts"] : ["src/GoogleTasksPlugin.ts"];
+const outfile = cli ? "dist/run-import.js" : "main.js";
+
+const external = cli ? [
+	...builtinModules,
+] : [
+	"obsidian",
+	"electron",
+	"@codemirror/autocomplete",
+	"@codemirror/closebrackets",
+	"@codemirror/collab",
+	"@codemirror/commands",
+	"@codemirror/comment",
+	"@codemirror/fold",
+	"@codemirror/gutter",
+	"@codemirror/highlight",
+	"@codemirror/history",
+	"@codemirror/language",
+	"@codemirror/lint",
+	"@codemirror/matchbrackets",
+	"@codemirror/panel",
+	"@codemirror/rangeset",
+	"@codemirror/search",
+	"@codemirror/state",
+	"@codemirror/stream-parser",
+	"@codemirror/text",
+	"@codemirror/tooltip",
+	"@codemirror/view",
+	...builtinModules,
+];
 
 const context = await esbuild.context({
 	banner: {
 		js: banner,
 	},
-	entryPoints: ["src/GoogleTasksPlugin.ts"],
+	entryPoints,
 	bundle: true,
-	external: [
-		"obsidian",
-		"electron",
-		"@codemirror/autocomplete",
-		"@codemirror/closebrackets",
-		"@codemirror/collab",
-		"@codemirror/commands",
-		"@codemirror/comment",
-		"@codemirror/fold",
-		"@codemirror/gutter",
-		"@codemirror/highlight",
-		"@codemirror/history",
-		"@codemirror/language",
-		"@codemirror/lint",
-		"@codemirror/matchbrackets",
-		"@codemirror/panel",
-		"@codemirror/rangeset",
-		"@codemirror/rectangular-selection",
-		"@codemirror/search",
-		"@codemirror/state",
-		"@codemirror/stream-parser",
-		"@codemirror/text",
-		"@codemirror/tooltip",
-		"@codemirror/view",
-		...builtinModules,
-	],
+	external,
 	format: "cjs",
 	platform: "node",
 	minify: prod,
@@ -60,8 +68,13 @@ const context = await esbuild.context({
 			preprocess: sveltePreprocess(),
 		}),
 	],
-	outfile: "main.js",
+	outfile,
 });
+
+if (cli) {
+	await context.rebuild();
+	process.exit(0);
+}
 
 if (prod) {
 	await context.rebuild();

@@ -1,12 +1,11 @@
-import { Notice } from "obsidian";
-import type GoogleTasks from "../GoogleTasksPlugin";
-
 export function createNotice(
-	plugin: GoogleTasks,
+	showNotice: boolean,
 	text: string,
-	showNotice = true
+	isUserAction = true
 ) {
-	if (plugin.settings.showNotice && showNotice) {
-		new Notice(text);
+	if (showNotice && isUserAction) {
+		// This is a placeholder for the Obsidian plugin's Notice.
+		// In the CLI, we'll just log to console.
+		console.log(text);
 	}
 }
