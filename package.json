@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-google-tasknotes-importer",
-	"version": "2.0.0",
+	"version": "2.1.0",
 	"description": "Import your Google Tasks into Obsidian using TaskNotes style",
 	"main": "main.js",
 	"scripts": {

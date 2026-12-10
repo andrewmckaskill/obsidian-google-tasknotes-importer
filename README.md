@@ -15,8 +15,13 @@ This is a fork of the original (obsidian-google-tasks)[https://github.com/YukiGa
 
 ## Installation
 
--   Download google-tasks from the latest [release](https://github.com/YukiGasai/obsidian-google-tasks/releases/)
--   Extract zip into `.obsidian/plugins` folder
+-   Release install
+    -   Download google-tasknotes-importer from the latest [release](https://github.com/andrewmckaskill/obsidian-google-tasknotes-importer/releases/)
+    -   Extract zip into `.obsidian/plugins` folder
+-   Manual Install
+    -   Run `npm run build`
+    -   Create a `.obsidian/plugins/google-tasknotes-importer` folder
+    -   Copy main.js & manifest.json into folder
 -   Restart Obsidian
 -   Activate inside the obsidian settings page
 -   [Create Google Cloud Project](https://console.cloud.google.com/projectcreate?)
