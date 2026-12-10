@@ -1,9 +1,12 @@
 name: Sync Google Tasks
 
 on:
-  schedule:
-    - cron: '0 0 * * *' # Every day at midnight
+  # schedule:
+  #   - cron: '0 0 * * *' # Every day at midnight
   workflow_dispatch: # Allows manual trigger
+
+permissions:
+  contents: write
 
 jobs:
   sync:
@@ -17,20 +20,14 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build CLI
-        run: npm run build:cli
-
       - name: Run import
         env:
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_IMPORT_TASK_LIST_ID: ${{ secrets.GOOGLE_IMPORT_TASK_LIST_ID }}
-          IMPORT_DIR: "."
-        run: npm run import-tasks-cli
+          IMPORT_DIR: "./0 Inbox/Tasks/"
+        run: node .obsidian/plugins/google-tasknotes-importer/run-import.js
 
       - name: Commit and push changes
         uses: stefanzweifel/git-auto-commit-action@v5
