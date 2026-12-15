@@ -115,3 +115,13 @@ These are the settings you should use to start with. Feel free to change the nam
 If you change the property key of the field you will need to change the associated setting in the Google TaskNotes Importer settings page.
 
 If the property you entered doesn't exist, TaskNotes will create the TaskNote fine, but it won't populate that field.
+
+## Build & Release
+
+- Update the version in package.json
+- Run `npm run version` and commit the change
+- Push the change to the repo
+- Create a new tag with the version number
+
+The `release` github action will run automatically, create a release, build the file, and upload the new package.
+

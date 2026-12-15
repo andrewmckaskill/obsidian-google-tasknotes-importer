@@ -15,7 +15,7 @@ const DEFAULT_SETTINGS: GoogleTasksSettings = {
 	googleRefreshToken: "",
 	googleClientId: "",
 	googleClientSecret: "",
-	importTaskList: "",
+	importTaskList: "@default",
 	completeOnImport: true,
 	autoImport: false,
 	autoImportInterval: 300,
