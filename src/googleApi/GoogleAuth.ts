@@ -15,6 +15,7 @@ import type { GoogleTasksSettings } from "../helper/types";
 import type { TokenStorage } from "./TokenStorage";
 
 export async function getGoogleAuthToken(
+	refreshTokenGetter: () => string | null,
 	settings: GoogleTasksSettings,
 	storage: TokenStorage
 ): Promise<string | undefined> {
@@ -23,8 +24,8 @@ export async function getGoogleAuthToken(
 		isNaN(getET()) ||
 		getET() < +new Date()
 	) {
-		const refreshToken = settings.googleRefreshToken;
-		if (refreshToken != "") {
+		const refreshToken = refreshTokenGetter();
+		if (refreshToken != "" && refreshToken != null) {
 			const result = await refreshAccessToken(
 				refreshToken,
 				settings.googleClientId,
@@ -58,12 +59,13 @@ export async function getGoogleAuthTokenForPlugin(plugin: GoogleTasks): Promise<
 		setET: setET,
 	};
 
-	const token = await getGoogleAuthToken(plugin.settings, storage);
+	const refreshTokenGetter = () => plugin.app.secretStorage.getSecret(plugin.settings.googleRefreshTokenSecretName);
+
+	const token = await getGoogleAuthToken(refreshTokenGetter, plugin.settings, storage);
 
 	if (token === undefined) {
 		// This happens if refreshAccessToken returned null
-		plugin.settings.googleRefreshToken = "";
-		await plugin.saveSettings();
+		plugin.app.secretStorage.setSecret(plugin.settings.googleRefreshTokenSecretName, "");
 		new Notice("Google login expired. Please re-login in settings.");
 	}
 
@@ -106,8 +108,7 @@ export async function LoginGoogle(plugin: GoogleTasks) {
 						const r = await oAuth2Client.getToken(code);
 
 						if (r.tokens.refresh_token) {
-							plugin.settings.googleRefreshToken = r.tokens.refresh_token;
-							await plugin.saveSettings();
+							plugin.app.secretStorage.setSecret(plugin.settings.googleRefreshTokenSecretName, r.tokens.refresh_token);
 						}
 						setAT(r.tokens.access_token ?? "");
 						setET(r.tokens.expiry_date ?? 0);

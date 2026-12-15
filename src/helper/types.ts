@@ -1,7 +1,6 @@
 export const PLUGIN_ID = "google-tasknotes-importer"
 
 export interface GoogleTasksSettings {
-		googleRefreshToken: string;
 		googleClientId: string;
 		googleClientSecret: string;
 		importTaskList: string;
@@ -11,6 +10,7 @@ export interface GoogleTasksSettings {
 		showNotice: boolean;
 		linksProperty: string;
 		googleTaskIdProperty: string;
+		googleRefreshTokenSecretName: string;
 	}
 
 export interface TaskList {

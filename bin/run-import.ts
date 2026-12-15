@@ -11,7 +11,6 @@ async function main() {
 	console.log("Starting Google Tasks import via CLI...");
 
 	const settings: GoogleTasksSettings = {
-		googleRefreshToken: process.env.GOOGLE_REFRESH_TOKEN || "",
 		googleClientId: process.env.GOOGLE_CLIENT_ID || "",
 		googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
 		importTaskList: process.env.GOOGLE_IMPORT_TASK_LIST_ID || "",
@@ -21,16 +20,18 @@ async function main() {
 		showNotice: false,
 		linksProperty: process.env.LINKS_PROPERTY || "links",
 		googleTaskIdProperty: process.env.GOOGLE_TASK_ID_PROPERTY || "google-task-id",
+		googleRefreshTokenSecretName: "" // Not used in CLI
 	};
+	const refreshToken = process.env.GOOGLE_REFRESH_TOKEN || "";
 
-	if (!settings.googleRefreshToken || !settings.googleClientId || !settings.googleClientSecret || !settings.importTaskList) {
+	if (!refreshToken || !settings.googleClientId || !settings.googleClientSecret || !settings.importTaskList) {
 		console.error("Missing required environment variables. Please check GOOGLE_REFRESH_TOKEN, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_IMPORT_TASK_LIST_ID.");
 		process.exit(1);
 	}
 
 	const getAuthToken = async (): Promise<string | undefined> => {
 		const result = await refreshAccessToken(
-			settings.googleRefreshToken,
+			refreshToken,
 			settings.googleClientId,
 			settings.googleClientSecret
 		);

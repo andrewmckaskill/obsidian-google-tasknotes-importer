@@ -1,4 +1,4 @@
-import { Plugin, Notice} from "obsidian";
+import { Plugin, Notice, } from "obsidian";
 import { type GoogleTasksSettings } from "./helper/types";
 import {
 	GoogleTasksSettingTab,
@@ -12,9 +12,9 @@ import { getAllTaskLists } from "./googleApi/ListAllTasks";
 import { ITaskSink } from "./helper/types";
 
 const DEFAULT_SETTINGS: GoogleTasksSettings = {
-	googleRefreshToken: "",
 	googleClientId: "",
 	googleClientSecret: "",
+	googleRefreshTokenSecretName: "google-tasknotes-importer-refresh-token",
 	importTaskList: "@default",
 	completeOnImport: true,
 	autoImport: false,
@@ -67,7 +67,8 @@ export default class GoogleTasks extends Plugin {
 			name: "Copy Google Refresh Token to Clipboard",
 
 			callback: () => {
-				const token = this.settings.googleRefreshToken;
+
+				const token = this.app.secretStorage.getSecret(this.settings.googleRefreshTokenSecretName);
 				if (!token) {
 					new Notice("No Refresh Token. Please Login.")
 					return;
