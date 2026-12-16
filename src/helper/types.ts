@@ -10,7 +10,6 @@ export interface GoogleTasksSettings {
 		showNotice: boolean;
 		linksProperty: string;
 		googleTaskIdProperty: string;
-		googleRefreshTokenSecretName: string;
 	}
 
 export interface TaskList {

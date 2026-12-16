@@ -13,6 +13,7 @@ import { Notice, Platform } from "obsidian";
 import { refreshAccessToken } from "./AuthCore";
 import type { GoogleTasksSettings } from "../helper/types";
 import type { TokenStorage } from "./TokenStorage";
+import { REFRESH_TOKEN_SECRET_NAME } from "../GoogleTasksPlugin";
 
 export async function getGoogleAuthToken(
 	refreshTokenGetter: () => string | null,
@@ -59,13 +60,13 @@ export async function getGoogleAuthTokenForPlugin(plugin: GoogleTasks): Promise<
 		setET: setET,
 	};
 
-	const refreshTokenGetter = () => plugin.app.secretStorage.getSecret(plugin.settings.googleRefreshTokenSecretName);
+	const refreshTokenGetter = () => plugin.app.secretStorage.getSecret(REFRESH_TOKEN_SECRET_NAME);
 
 	const token = await getGoogleAuthToken(refreshTokenGetter, plugin.settings, storage);
 
 	if (token === undefined) {
 		// This happens if refreshAccessToken returned null
-		plugin.app.secretStorage.setSecret(plugin.settings.googleRefreshTokenSecretName, "");
+		plugin.app.secretStorage.setSecret(REFRESH_TOKEN_SECRET_NAME, "");
 		new Notice("Google login expired. Please re-login in settings.");
 	}
 
@@ -108,7 +109,7 @@ export async function LoginGoogle(plugin: GoogleTasks) {
 						const r = await oAuth2Client.getToken(code);
 
 						if (r.tokens.refresh_token) {
-							plugin.app.secretStorage.setSecret(plugin.settings.googleRefreshTokenSecretName, r.tokens.refresh_token);
+							plugin.app.secretStorage.setSecret(REFRESH_TOKEN_SECRET_NAME, r.tokens.refresh_token);
 						}
 						setAT(r.tokens.access_token ?? "");
 						setET(r.tokens.expiry_date ?? 0);

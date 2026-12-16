@@ -11,7 +11,7 @@ import {
 } from "obsidian";
 import { customSetting } from "../helper/CustomSettingElement";
 import { LoginGoogle, getGoogleAuthTokenForPlugin } from "../googleApi/GoogleAuth";
-import type GoogleTasks from "../GoogleTasksPlugin";
+import GoogleTasks, { DEFAULT_SETTINGS, REFRESH_TOKEN_SECRET_NAME } from "../GoogleTasksPlugin";
 import { getAllTaskLists } from "../googleApi/ListAllTasks";
 import { ClearTokens } from "../helper/LocalStorage";
 
@@ -61,24 +61,13 @@ export class GoogleTasksSettingTab extends PluginSettingTab {
 					})
 			);
 
-		new Setting(containerEl)
-				.setName("Refresh Token Secret Name")
-				.setDesc("Select Refresh Token Secret Name")
-				.addComponent(el => new SecretComponent(this.app, el)
-        			.setValue(this.plugin.settings.googleRefreshTokenSecretName)
-					.onChange(value => {
-						this.plugin.settings.googleRefreshTokenSecretName = value;
-						this.plugin.saveSettings();
-						this.plugin.autoImporter.refresh()
-					}));
-				
 
 		const AuthSetting = new Setting(containerEl);
 
 		const createLogOutButton = (button: ButtonComponent) => {
 			button.setButtonText("Logout");
 			button.onClick(async () => {
-				this.app.secretStorage.setSecret(this.plugin.settings.googleRefreshTokenSecretName, "");
+				this.app.secretStorage.setSecret(REFRESH_TOKEN_SECRET_NAME, "");
 				ClearTokens();
 				this.plugin.autoImporter.refresh()
 				this.display();
@@ -86,7 +75,7 @@ export class GoogleTasksSettingTab extends PluginSettingTab {
 		};
 
 		if (Platform.isDesktop) {
-			const refreshToken = this.app.secretStorage.getSecret(this.plugin.settings.googleRefreshTokenSecretName);
+			const refreshToken = this.app.secretStorage.getSecret(REFRESH_TOKEN_SECRET_NAME);
 			if (refreshToken) {
 				AuthSetting.setName("Logout");
 				AuthSetting.setDesc("Logout off your Google Account");
@@ -109,7 +98,7 @@ export class GoogleTasksSettingTab extends PluginSettingTab {
 								if (count > 900) {
 									clearInterval(intId);
 								} else {
-									const refreshToken = this.app.secretStorage.getSecret(this.plugin.settings.googleRefreshTokenSecretName);
+									const refreshToken = this.app.secretStorage.getSecret(REFRESH_TOKEN_SECRET_NAME);
 										if (refreshToken) {
 										clearInterval(intId);
 										this.display();
@@ -266,7 +255,11 @@ export function settingsAreCompleteAndLoggedIn(
 	plugin: GoogleTasks,
 	showNotice = true
 ): boolean {
-	const refreshToken = plugin.app.secretStorage.getSecret(plugin.settings.googleRefreshTokenSecretName);
+	if (!plugin.app.secretStorage.listSecrets().includes(REFRESH_TOKEN_SECRET_NAME)) {
+		plugin.app.secretStorage.setSecret(REFRESH_TOKEN_SECRET_NAME, "")
+	}
+
+	const refreshToken = plugin.app.secretStorage.getSecret(REFRESH_TOKEN_SECRET_NAME);
 	if (!settingsAreComplete(plugin, false) || !refreshToken) {
 		createNotice(
 			plugin,

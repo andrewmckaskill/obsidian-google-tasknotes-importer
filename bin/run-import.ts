@@ -20,9 +20,13 @@ async function main() {
 		showNotice: false,
 		linksProperty: process.env.LINKS_PROPERTY || "links",
 		googleTaskIdProperty: process.env.GOOGLE_TASK_ID_PROPERTY || "google-task-id",
-		googleRefreshTokenSecretName: "" // Not used in CLI
 	};
 	const refreshToken = process.env.GOOGLE_REFRESH_TOKEN || "";
+	const baseDir = process.env.IMPORT_DIR || ".";
+
+	if (baseDir == ".") {
+		console.warn("Import directory is set to the default of '.' - Change it using IMPORT_DIR environment variable.")
+	}
 
 	if (!refreshToken || !settings.googleClientId || !settings.googleClientSecret || !settings.importTaskList) {
 		console.error("Missing required environment variables. Please check GOOGLE_REFRESH_TOKEN, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_IMPORT_TASK_LIST_ID.");
@@ -42,7 +46,6 @@ async function main() {
 		return result.accessToken;
 	};
 
-	const baseDir = process.env.IMPORT_DIR || ".";
 	const sink = new FileSystemSink(baseDir);
 
 	try {
