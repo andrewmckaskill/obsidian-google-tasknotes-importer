@@ -97,7 +97,7 @@ jobs:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               with:
                   upload_url: ${{ steps.create_release.outputs.upload_url }}
-                  asset_path: ./sync-tasks.yml
+                  asset_path: ./.github/workflows/sync-tasks.yml
                   asset_name: sync-tasks.yml
                   asset_content_type: text/yaml
 
