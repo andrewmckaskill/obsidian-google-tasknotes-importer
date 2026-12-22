@@ -1,6 +1,7 @@
 import { createNotice } from "../helper/NoticeHelper";
 import {
 	PluginSettingTab,
+	SecretComponent,
 	App,
 	Setting,
 	Notice,
@@ -9,17 +10,20 @@ import {
 	DropdownComponent
 } from "obsidian";
 import { customSetting } from "../helper/CustomSettingElement";
-import { LoginGoogle } from "../googleApi/GoogleAuth";
-import type GoogleTasks from "../GoogleTasksPlugin";
+import { LoginGoogle, getGoogleAuthTokenForPlugin } from "../googleApi/GoogleAuth";
+import GoogleTasks, { DEFAULT_SETTINGS, REFRESH_TOKEN_SECRET_NAME } from "../GoogleTasksPlugin";
 import { getAllTaskLists } from "../googleApi/ListAllTasks";
 import { ClearTokens } from "../helper/LocalStorage";
 
 export class GoogleTasksSettingTab extends PluginSettingTab {
 	plugin: GoogleTasks;
+	
+	private getAuthTokenWrapper: () => Promise<string | undefined>;
 
 	constructor(app: App, plugin: GoogleTasks) {
 		super(app, plugin);
 		this.plugin = plugin;
+		this.getAuthTokenWrapper = () => getGoogleAuthTokenForPlugin(this.plugin);
 	}
 
 	display(): void {
@@ -57,13 +61,13 @@ export class GoogleTasksSettingTab extends PluginSettingTab {
 					})
 			);
 
+
 		const AuthSetting = new Setting(containerEl);
 
 		const createLogOutButton = (button: ButtonComponent) => {
 			button.setButtonText("Logout");
 			button.onClick(async () => {
-				this.plugin.settings.googleRefreshToken = "";
-				await this.plugin.saveSettings();
+				this.app.secretStorage.setSecret(REFRESH_TOKEN_SECRET_NAME, "");
 				ClearTokens();
 				this.plugin.autoImporter.refresh()
 				this.display();
@@ -71,7 +75,8 @@ export class GoogleTasksSettingTab extends PluginSettingTab {
 		};
 
 		if (Platform.isDesktop) {
-			if (this.plugin.settings.googleRefreshToken) {
+			const refreshToken = this.app.secretStorage.getSecret(REFRESH_TOKEN_SECRET_NAME);
+			if (refreshToken) {
 				AuthSetting.setName("Logout");
 				AuthSetting.setDesc("Logout off your Google Account");
 				AuthSetting.addButton(createLogOutButton);
@@ -92,29 +97,18 @@ export class GoogleTasksSettingTab extends PluginSettingTab {
 
 								if (count > 900) {
 									clearInterval(intId);
-								} else if (this.plugin.settings.googleRefreshToken) {
-									clearInterval(intId);
-									this.display();
+								} else {
+									const refreshToken = this.app.secretStorage.getSecret(REFRESH_TOKEN_SECRET_NAME);
+										if (refreshToken) {
+										clearInterval(intId);
+										this.display();
+									}
 								}
 							}, 200);
 						}
 					});
 				});
 			}
-		} else {
-			new Setting(containerEl)
-				.setName("Refresh Token")
-				.setDesc("Google Refresh Token from OAuth")
-				.addText((text) =>
-					text
-						.setPlaceholder("Enter refresh token")
-						.setValue(this.plugin.settings.googleRefreshToken)
-						.onChange(async (value) => {
-							this.plugin.settings.googleRefreshToken = value;
-							await this.plugin.saveSettings()
-							this.plugin.autoImporter.refresh()
-						})
-				);
 		}
 
 		
@@ -142,7 +136,7 @@ export class GoogleTasksSettingTab extends PluginSettingTab {
 			}
 
 			const options: { [index:string]: string } = {};
-			const taskLists = await getAllTaskLists(this.plugin)
+			const taskLists = await getAllTaskLists(this.getAuthTokenWrapper)
 			for (const taskList of taskLists) {
 				options[taskList.id] = taskList.title;
 			}
@@ -261,7 +255,12 @@ export function settingsAreCompleteAndLoggedIn(
 	plugin: GoogleTasks,
 	showNotice = true
 ): boolean {
-	if (!settingsAreComplete(plugin, false) || plugin.settings.googleRefreshToken == "") {
+	if (!plugin.app.secretStorage.listSecrets().includes(REFRESH_TOKEN_SECRET_NAME)) {
+		plugin.app.secretStorage.setSecret(REFRESH_TOKEN_SECRET_NAME, "")
+	}
+
+	const refreshToken = plugin.app.secretStorage.getSecret(REFRESH_TOKEN_SECRET_NAME);
+	if (!settingsAreComplete(plugin, false) || !refreshToken) {
 		createNotice(
 			plugin,
 			"Google Tasks missing settings or not logged in",
